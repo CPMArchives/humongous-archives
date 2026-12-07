@@ -112,9 +112,14 @@ def build():
  # records so obsolete member anchors cannot survive a page replacement.
  from urllib.parse import unquote
  def identity(r):return (r[3].split('#')[0],r[0],tuple(sorted(unquote(u) for _,u in r[4])),r[2] if not r[4] else '')
+ # Drop stale records for removed home-page collection cards.
+ home_ids=set(re.findall(r'id="([^"]+)"',(ROOT/'index.html').read_text()))
+ def removed_home_card(r):
+  page,_,anchor=r[3].partition('#')
+  return page=='index.html' and anchor.startswith('cpm--collection-') and anchor not in home_ids
  # Pages with embedded volume data supply authoritative records. Drop the
  # legacy records whose Files actions sent readers to the old directory site.
- merged={identity(r):r for r in previous if r[3].split('#')[0] not in {'mit-mc.html','fog.html','boskug.html','cpmug.html','ebmmug.html','mbug.html','pascalzug.html','sbkug.html','sigm.html','zsus.html'} and (ROOT/r[3].split('#')[0]).is_file()}
+ merged={identity(r):r for r in previous if not removed_home_card(r) and r[3].split('#')[0] not in {'mit-mc.html','fog.html','boskug.html','cpmug.html','ebmmug.html','mbug.html','pascalzug.html','sbkug.html','sigm.html','zsus.html'} and (ROOT/r[3].split('#')[0]).is_file()}
  for r in records:
   key=identity(r)
   # Current linked catalogue entries are authoritative, even when a new
