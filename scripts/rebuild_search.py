@@ -104,7 +104,9 @@ def build():
  merged={identity(r):r for r in previous if r[3].split('#')[0]!='mit-mc.html' and (ROOT/r[3].split('#')[0]).is_file()}
  for r in records:
   key=identity(r)
-  if key not in merged or len(r[2])>len(merged[key][2]):merged[key]=r
+  # Current linked catalogue entries are authoritative, even when a new
+  # description is shorter than the previously indexed text.
+  if key not in merged or r[4] or len(r[2])>len(merged[key][2]):merged[key]=r
  records=sorted(merged.values(),key=lambda r:(r[3],r[0],r[2],json.dumps(r[4])))
  data=json.dumps(records,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
  m=re.search(pattern,old,re.S);new=old[:m.start(2)]+data+old[m.end(2):]
