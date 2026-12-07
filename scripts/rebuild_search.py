@@ -71,6 +71,16 @@ def build():
       loc=path.name+('#'+quote(target,safe='/') if isdir and target else '#'+quote(directory,safe='/') if directory else '')
       dest=path.name+'#'+quote(target,safe='/') if isdir else urljoin(payload['base'],href)
       add(name,title,desc,loc,[[('Files' if isdir else 'Open / download'),dest]])
+   fog=next((n for n in doc.find('script') if n.attrs.get('id')=='fog-volume-data'),None)
+   fog_volumes=json.loads(fog.text()) if fog else []
+   fog_names={v['name'] for v in fog_volumes}
+   if fog:
+    for volume in fog_volumes:
+     loc=path.name+'#'+quote(volume['id'],safe='-')
+     add(volume['name'],title,volume['description'],loc,[["View volume",loc]])
+     for entry in volume['files']:
+      ll=[["Open / download",entry['href']]] if entry['href'] else [["View archive contents",loc]]
+      add(entry['name'],title+' · '+volume['name'],entry['description'],loc,ll)
    magazines=next((n for n in doc.find('script') if n.attrs.get('id')=='magazine-data'),None)
    if magazines:
     for key,series in json.loads(magazines.text()).items():
@@ -81,6 +91,7 @@ def build():
     cells=[c for c in n.children if isinstance(c,Node) and c.tag in ('td','th')]
     if not cells or not any(c.tag=='td' for c in cells):continue
     label=clean(cells[0].text());desc=' · '.join(clean(c.text()) for c in cells[1:]);ll=links(n)
+    if label in fog_names:continue
     add(label,title,desc,path.name+('#'+n.attrs['id'] if n.attrs.get('id') else ''),ll)
    for n in main.find('article'):
     hs=n.find('h3') or n.find('h2');label=hs[0].text() if hs else n.text()[:100]
@@ -101,7 +112,9 @@ def build():
  # records so obsolete member anchors cannot survive a page replacement.
  from urllib.parse import unquote
  def identity(r):return (r[3].split('#')[0],r[0],tuple(sorted(unquote(u) for _,u in r[4])),r[2] if not r[4] else '')
- merged={identity(r):r for r in previous if r[3].split('#')[0]!='mit-mc.html' and (ROOT/r[3].split('#')[0]).is_file()}
+ # FOG now supplies its own authoritative volume/file records. Drop the
+ # legacy records whose Files actions sent readers to the old directory site.
+ merged={identity(r):r for r in previous if r[3].split('#')[0] not in {'mit-mc.html','fog.html'} and (ROOT/r[3].split('#')[0]).is_file()}
  for r in records:
   key=identity(r)
   # Current linked catalogue entries are authoritative, even when a new
