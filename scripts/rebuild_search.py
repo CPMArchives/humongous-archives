@@ -3,7 +3,7 @@
 from pathlib import Path
 from html.parser import HTMLParser
 from urllib.parse import urljoin,quote
-import re,json,collections
+import re,json,collections,hashlib
 ROOT=Path(__file__).resolve().parents[1]
 class Node:
  def __init__(self,tag='',attrs=(),parent=None):self.tag=tag;self.attrs=dict(attrs);self.parent=parent;self.children=[]
@@ -107,7 +107,17 @@ def build():
   if key not in merged or len(r[2])>len(merged[key][2]):merged[key]=r
  records=sorted(merged.values(),key=lambda r:(r[3],r[0],r[2],json.dumps(r[4])))
  data=json.dumps(records,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
- m=re.search(pattern,old,re.S);new=old[:m.start(2)]+data+old[m.end(2):];search.write_text(new)
+ m=re.search(pattern,old,re.S);new=old[:m.start(2)]+data+old[m.end(2):]
+ # Record the exact source pages used, including edits that do not change
+ # searchable text. This also makes freshness verifiable without timestamps.
+ fingerprint=hashlib.sha256()
+ for source in sorted(ROOT.glob('*.html')):
+  if source.name!='search.html':
+   fingerprint.update(source.name.encode());fingerprint.update(b'\0');fingerprint.update(source.read_bytes())
+ marker='<!-- search-source-sha256: '+fingerprint.hexdigest()+' -->'
+ new=re.sub(r'<!-- search-source-sha256: [0-9a-f]+ -->\s*','',new)
+ new=new.replace('<script type="application/json" id="site-search-data">',marker+'<script type="application/json" id="site-search-data">',1)
+ search.write_text(new)
  print(json.dumps({'pages':len(counts),'records':len(records),'per_page':counts},indent=2))
  return records
 if __name__=='__main__':build()
