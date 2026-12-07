@@ -1,0 +1,63 @@
+name: Refresh site search
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.html'
+      - 'scripts/rebuild_search.py'
+      - '.github/workflows/rebuild-search.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: refresh-site-search
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the latest site
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rebuild and commit search database
+        id: index
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            # A concurrent site edit must be indexed before we publish.
+            git fetch origin main
+            git reset --hard origin/main
+            python scripts/rebuild_search.py
+            if git diff --quiet -- search.html; then
+              echo 'changed=false' >> "$GITHUB_OUTPUT"
+              echo 'Search database is already current.'
+              exit 0
+            fi
+            git add search.html
+            git commit -m 'Refresh site search database [automated]'
+            if git push origin HEAD:main; then
+              echo 'changed=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo 'Site kept changing; search update could not be pushed.' >&2
+          exit 1
+      - name: Publish the updated search database
+        if: steps.index.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"
