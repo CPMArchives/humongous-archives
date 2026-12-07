@@ -71,7 +71,7 @@ def build():
       loc=path.name+('#'+quote(target,safe='/') if isdir and target else '#'+quote(directory,safe='/') if directory else '')
       dest=path.name+'#'+quote(target,safe='/') if isdir else urljoin(payload['base'],href)
       add(name,title,desc,loc,[[('Files' if isdir else 'Open / download'),dest]])
-   fog=next((n for n in doc.find('script') if n.attrs.get('id') in {'fog-volume-data','boskug-volume-data','cpmug-volume-data'}),None)
+   fog=next((n for n in doc.find('script') if n.attrs.get('id') in {'fog-volume-data','boskug-volume-data','cpmug-volume-data','ebmmug-volume-data'}),None)
    fog_volumes=json.loads(fog.text()) if fog else []
    fog_names={v['name'] for v in fog_volumes}
    if fog:
@@ -112,9 +112,9 @@ def build():
  # records so obsolete member anchors cannot survive a page replacement.
  from urllib.parse import unquote
  def identity(r):return (r[3].split('#')[0],r[0],tuple(sorted(unquote(u) for _,u in r[4])),r[2] if not r[4] else '')
- # FOG, BOSKUG and CPMUG supply authoritative volume/file records. Drop the
+ # Pages with embedded volume data supply authoritative records. Drop the
  # legacy records whose Files actions sent readers to the old directory site.
- merged={identity(r):r for r in previous if r[3].split('#')[0] not in {'mit-mc.html','fog.html','boskug.html','cpmug.html'} and (ROOT/r[3].split('#')[0]).is_file()}
+ merged={identity(r):r for r in previous if r[3].split('#')[0] not in {'mit-mc.html','fog.html','boskug.html','cpmug.html','ebmmug.html'} and (ROOT/r[3].split('#')[0]).is_file()}
  for r in records:
   key=identity(r)
   # Current linked catalogue entries are authoritative, even when a new
